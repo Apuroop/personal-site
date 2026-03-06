@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+        />
+        <title>Apuroop — Is this the human you are looking for?</title>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=Cinzel:wght@700;900&display=swap"
+            rel="stylesheet"
+        />
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            :root {
+                --rx: 0deg;
+                --ry: 0deg;
+                --band-pos: 50%; /* diagonal rainbow band position 0–100% */
+                --shine-x: 50%;
+                --shine-y: 50%;
+            }
+
+            body {
+                min-height: 100dvh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: #1c1c1e;
+                overflow: hidden;
+                font-family: "Space Mono", monospace;
+            }
+
+            /* Dark subtle bg */
+            body::before {
+                content: "";
+                position: fixed;
+                inset: 0;
+                background:
+                    radial-gradient(
+                        ellipse at 30% 20%,
+                        rgba(180, 180, 210, 0.06) 0%,
+                        transparent 60%
+                    ),
+                    radial-gradient(
+                        ellipse at 70% 80%,
+                        rgba(150, 180, 200, 0.05) 0%,
+                        transparent 60%
+                    );
+                pointer-events: none;
+            }
+
+            .scene {
+                perspective: 900px;
+                width: 90vw;
+                max-width: 380px;
+                z-index: 1;
+            }
+
+            .card {
+                width: 100%;
+                aspect-ratio: 2.5 / 3.5;
+                border-radius: 16px;
+                position: relative;
+                transform-style: preserve-3d;
+                transform: rotateX(var(--rx)) rotateY(var(--ry));
+                transition: transform 0.05s linear;
+                cursor: pointer;
+                /* Chrome-silver outer glow */
+                box-shadow:
+                    0 0 0 1px rgba(255, 255, 255, 0.6),
+                    0 0 0 2px rgba(180, 180, 180, 0.3),
+                    0 25px 60px rgba(0, 0, 0, 0.7),
+                    0 0 40px rgba(200, 200, 220, 0.15);
+            }
+
+            /* ── Silver metallic base ── */
+            .card-inner {
+                width: 100%;
+                height: 100%;
+                border-radius: 16px;
+                overflow: hidden;
+                position: relative;
+                /* Layered silver: mimics brushed metal + Dialga's pale platinum */
+                background:
+                    repeating-linear-gradient(
+                        -45deg,
+                        transparent 0px,
+                        transparent 1px,
+                        rgba(255, 255, 255, 0.018) 1px,
+                        rgba(255, 255, 255, 0.018) 2px
+                    ),
+                    repeating-linear-gradient(
+                        45deg,
+                        transparent 0px,
+                        transparent 3px,
+                        rgba(0, 0, 0, 0.012) 3px,
+                        rgba(0, 0, 0, 0.012) 4px
+                    ),
+                    linear-gradient(
+                        160deg,
+                        #e8eaed 0%,
+                        #f4f5f6 15%,
+                        #dde0e4 30%,
+                        #f0f2f4 45%,
+                        #c8cdd4 60%,
+                        #e4e7eb 75%,
+                        #f2f3f5 88%,
+                        #d8dce2 100%
+                    );
+            }
+
+            /* ── Etching texture overlay (circular lines like Dialga) ── */
+            .etch-layer {
+                position: absolute;
+                inset: 0;
+                border-radius: 16px;
+                background:
+                    repeating-radial-gradient(
+                        circle at 50% 35%,
+                        transparent 0px,
+                        transparent 18px,
+                        rgba(140, 150, 160, 0.07) 18px,
+                        rgba(140, 150, 160, 0.07) 19px
+                    ),
+                    repeating-radial-gradient(
+                        circle at 50% 35%,
+                        transparent 0px,
+                        transparent 9px,
+                        rgba(160, 170, 180, 0.05) 9px,
+                        rgba(160, 170, 180, 0.05) 10px
+                    );
+                pointer-events: none;
+                z-index: 1;
+            }
+
+            /* ── Diagonal rainbow band — the signature Dialga holo effect ── */
+            /* Moves laterally across card based on tilt */
+            .holo-band {
+                position: absolute;
+                inset: 0;
+                border-radius: 16px;
+                pointer-events: none;
+                z-index: 15;
+                overflow: hidden;
+            }
+
+            .holo-band::before {
+                content: "";
+                position: absolute;
+                /* Band is a tall rotated rectangle, much wider than card */
+                width: 200%;
+                height: 200%;
+                top: -50%;
+                /* Position shifts with --band-pos via JS */
+                left: calc(var(--band-pos) * 2 - 150%);
+                transform: rotate(-25deg);
+                background: linear-gradient(
+                    90deg,
+                    transparent 0%,
+                    transparent 20%,
+                    rgba(255, 0, 80, 0.55) 28%,
+                    rgba(255, 120, 0, 0.55) 33%,
+                    rgba(255, 230, 0, 0.55) 38%,
+                    rgba(0, 220, 80, 0.55) 43%,
+                    rgba(0, 180, 255, 0.55) 48%,
+                    rgba(100, 60, 255, 0.55) 53%,
+                    rgba(220, 0, 255, 0.55) 58%,
+                    rgba(255, 0, 120, 0.4) 63%,
+                    transparent 72%,
+                    transparent 100%
+                );
+                mix-blend-mode: color;
+                transition: left 0.08s linear;
+            }
+
+            /* Second softer band offset for depth */
+            .holo-band::after {
+                content: "";
+                position: absolute;
+                width: 200%;
+                height: 200%;
+                top: -50%;
+                left: calc(var(--band-pos) * 2 - 145%);
+                transform: rotate(-25deg);
+                background: linear-gradient(
+                    90deg,
+                    transparent 0%,
+                    transparent 30%,
+                    rgba(255, 255, 255, 0.25) 40%,
+                    rgba(255, 255, 255, 0.5) 50%,
+                    rgba(255, 255, 255, 0.25) 60%,
+                    transparent 70%,
+                    transparent 100%
+                );
+                mix-blend-mode: overlay;
+                transition: left 0.08s linear;
+            }
+
+            /* ── Moving shine spot ── */
+            .shine-layer {
+                position: absolute;
+                inset: 0;
+                border-radius: 16px;
+                background: radial-gradient(
+                    ellipse 55% 35% at var(--shine-x) var(--shine-y),
+                    rgba(255, 255, 255, 0.5) 0%,
+                    rgba(255, 255, 255, 0.15) 40%,
+                    transparent 70%
+                );
+                mix-blend-mode: overlay;
+                pointer-events: none;
+                z-index: 16;
+            }
+
+            /* ── Sparkles — silver/white ── */
+            .sparkles {
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+                z-index: 17;
+                overflow: hidden;
+                border-radius: 16px;
+            }
+
+            .sparkle {
+                position: absolute;
+                width: 3px;
+                height: 3px;
+                border-radius: 50%;
+                background: white;
+                opacity: 0;
+                animation: sparkle-pulse 2s infinite;
+            }
+
+            .sparkle::before,
+            .sparkle::after {
+                content: "";
+                position: absolute;
+                background: white;
+                border-radius: 2px;
+            }
+            .sparkle::before {
+                width: 1px;
+                height: 12px;
+                top: -4.5px;
+                left: 1px;
+            }
+            .sparkle::after {
+                width: 12px;
+                height: 1px;
+                top: 1px;
+                left: -4.5px;
+            }
+
+            @keyframes sparkle-pulse {
+                0%,
+                100% {
+                    opacity: 0;
+                    transform: scale(0.3) rotate(0deg);
+                }
+                50% {
+                    opacity: 1;
+                    transform: scale(1) rotate(45deg);
+                }
+            }
+
+            /* ── Silver chrome border frame ── */
+            .card-frame {
+                position: absolute;
+                inset: 7px;
+                border-radius: 10px;
+                border: 1.5px solid rgba(255, 255, 255, 0.9);
+                box-shadow:
+                    inset 0 0 0 1px rgba(140, 150, 160, 0.4),
+                    inset 0 0 12px rgba(200, 210, 220, 0.2),
+                    0 0 8px rgba(255, 255, 255, 0.3);
+                pointer-events: none;
+                z-index: 18;
+            }
+
+            /* ── Card content — dark text on silver ── */
+            .card-content {
+                position: relative;
+                z-index: 14;
+                padding: 14px 16px 10px;
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .card-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 6px;
+            }
+
+            .pokemon-name {
+                font-family: "Bebas Neue", sans-serif;
+                font-size: clamp(22px, 6vw, 28px);
+                letter-spacing: 2px;
+                color: #1a1a1a;
+                text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
+                line-height: 1;
+            }
+
+            .hp-badge {
+                font-family: "Bebas Neue", sans-serif;
+                font-size: clamp(14px, 4vw, 18px);
+                letter-spacing: 1px;
+                color: #2a2a2a;
+                white-space: nowrap;
+            }
+            .hp-badge span {
+                font-family: "Space Mono", monospace;
+                font-size: 10px;
+                opacity: 0.6;
+            }
+
+            /* Type chips */
+            .type-row {
+                display: flex;
+                gap: 5px;
+                margin-bottom: 8px;
+                flex-wrap: wrap;
+            }
+
+            .type-chip {
+                font-family: "Space Mono", monospace;
+                font-size: 8px;
+                font-weight: 700;
+                letter-spacing: 0.8px;
+                text-transform: uppercase;
+                padding: 2px 7px;
+                border-radius: 20px;
+                border: 1px solid;
+            }
+            .type-chip.product {
+                background: rgba(255, 140, 0, 0.12);
+                color: #b35000;
+                border-color: #cc6600;
+            }
+            .type-chip.builder {
+                background: rgba(30, 140, 60, 0.12);
+                color: #1a6b35;
+                border-color: #2a8a45;
+            }
+            .type-chip.runner {
+                background: rgba(200, 30, 50, 0.1);
+                color: #921828;
+                border-color: #b82030;
+            }
+
+            /* Illustration */
+            .illustration {
+                flex: 1;
+                margin: 0 2px 7px;
+                border-radius: 7px;
+                border: 1px solid rgba(140, 150, 160, 0.35);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                position: relative;
+                overflow: hidden;
+                min-height: 0;
+                background: radial-gradient(
+                    ellipse at 40% 40%,
+                    rgba(220, 225, 235, 0.8) 0%,
+                    rgba(200, 208, 218, 0.6) 100%
+                );
+                box-shadow: inset 0 0 20px rgba(180, 190, 200, 0.4);
+            }
+
+            /* ─────────────────────────────────────────────
+     PHOTO: Update the src below to your image path
+     Recommended: square crop, JPG or PNG, min 400×400px
+  ───────────────────────────────────────────── */
+            .avatar-photo {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                object-position: center;
+                border-radius: 4px;
+                display: block;
+            }
+
+            /* Shown only when no photo is set (placeholder) */
+            .avatar-placeholder {
+                font-family: "Cinzel", serif;
+                font-weight: 900;
+                font-size: clamp(56px, 18vw, 80px);
+                color: transparent;
+                background: linear-gradient(135deg, #888, #bbb, #777, #aaa);
+                -webkit-background-clip: text;
+                background-clip: text;
+                filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.15));
+                line-height: 1;
+                user-select: none;
+            }
+
+            .avatar-subtitle {
+                font-family: "Space Mono", monospace;
+                font-size: 7px;
+                letter-spacing: 2.5px;
+                color: rgba(40, 40, 40, 0.5);
+                text-transform: uppercase;
+                text-align: center;
+                margin-top: 1px;
+                margin-bottom: 0;
+            }
+
+            .flavour-banner {
+                padding: 5px 10px 4px;
+                font-size: 7.5px;
+                color: rgba(20, 20, 30, 0.65);
+                letter-spacing: 0.3px;
+                font-style: italic;
+                text-align: center;
+                line-height: 1.4;
+            }
+
+            /* Stats */
+            .stats-section {
+                margin-bottom: 7px;
+            }
+
+            .section-label {
+                font-size: 7px;
+                letter-spacing: 2px;
+                text-transform: uppercase;
+                color: rgba(40, 40, 40, 0.45);
+                margin-bottom: 5px;
+                font-family: "Space Mono", monospace;
+            }
+
+            .stats-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 3px 10px;
+            }
+
+            .stat-row {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+            }
+
+            .stat-icon {
+                font-size: 11px;
+                line-height: 1;
+            }
+
+            .stat-name {
+                font-size: 8px;
+                color: rgba(20, 20, 20, 0.7);
+                font-family: "Space Mono", monospace;
+                white-space: nowrap;
+            }
+
+            /* Attacks */
+            .attacks-section {
+                margin-bottom: 5px;
+            }
+
+            .attack {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 5px 8px;
+                border-radius: 5px;
+                background: rgba(0, 0, 0, 0.05);
+                border: 1px solid rgba(0, 0, 0, 0.08);
+                margin-bottom: 4px;
+            }
+
+            .attack-left {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+            .energy-dots {
+                display: flex;
+                gap: 2px;
+                width: 32px;
+            }
+
+            .energy-dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                border: 1px solid rgba(0, 0, 0, 0.2);
+            }
+            .energy-dot.steel {
+                background: #b0bec5;
+                box-shadow: 0 0 4px #90a4ae;
+            }
+            .energy-dot.dark {
+                background: #546e7a;
+                box-shadow: 0 0 4px #37474f;
+            }
+            .energy-dot.psychic {
+                background: #ab47bc;
+                box-shadow: 0 0 4px #8e24aa;
+            }
+
+            .attack-name {
+                font-size: 9px;
+                font-weight: 700;
+                color: #1a1a1a;
+                letter-spacing: 0.4px;
+            }
+            .attack-desc {
+                font-size: 7px;
+                color: rgba(0, 0, 0, 0.4);
+                margin-top: 1px;
+            }
+
+            .attack-dmg {
+                font-family: "Bebas Neue", sans-serif;
+                font-size: 18px;
+                color: #1a1a1a;
+                letter-spacing: 1px;
+            }
+
+            /* Footer */
+            .card-footer {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-end;
+                padding-top: 3px;
+                border-top: 1px solid rgba(0, 0, 0, 0.1);
+            }
+
+            .weakness-info {
+                font-size: 7px;
+                color: rgba(0, 0, 0, 0.45);
+                letter-spacing: 0.3px;
+                line-height: 1.5;
+            }
+            .weakness-info strong {
+                color: #b71c1c;
+            }
+
+            .wi-label {
+                display: inline-block;
+                width: 50px;
+            }
+
+            .set-info {
+                font-size: 7px;
+                color: rgba(0, 0, 0, 0.4);
+                letter-spacing: 0.8px;
+                text-align: right;
+                line-height: 1.6;
+            }
+
+            .rarity-star {
+                font-size: 11px;
+                color: #555;
+                filter: drop-shadow(0 0 3px rgba(180, 180, 180, 0.8));
+            }
+
+            /* ── iOS permission prompt ── */
+            #permission-prompt {
+                display: none;
+                position: fixed;
+                bottom: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: rgba(240, 242, 244, 0.96);
+                border: 1px solid rgba(140, 150, 160, 0.4);
+                border-radius: 12px;
+                padding: 12px 20px;
+                text-align: center;
+                z-index: 100;
+                backdrop-filter: blur(10px);
+                box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+            }
+            #permission-prompt p {
+                font-family: "Space Mono", monospace;
+                font-size: 10px;
+                color: #333;
+                margin-bottom: 10px;
+                letter-spacing: 0.5px;
+            }
+            #permission-prompt button {
+                font-family: "Space Mono", monospace;
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 2px;
+                text-transform: uppercase;
+                background: linear-gradient(135deg, #555, #999);
+                border: none;
+                color: white;
+                padding: 8px 18px;
+                border-radius: 20px;
+                cursor: pointer;
+            }
+
+            /* Touch hint */
+            #touch-hint {
+                display: none;
+                position: fixed;
+                bottom: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                font-family: "Space Mono", monospace;
+                font-size: 9px;
+                letter-spacing: 2px;
+                color: rgba(255, 255, 255, 0.25);
+                text-transform: uppercase;
+                z-index: 100;
+                white-space: nowrap;
+                text-align: center;
+                line-height: 1.7;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="scene">
+            <div class="card" id="card">
+                <div class="card-inner">
+                    <!-- Silver etching texture -->
+                    <div class="etch-layer"></div>
+
+                    <!-- Holographic diagonal rainbow band -->
+                    <div class="holo-band" id="holoBand"></div>
+
+                    <!-- Moving shine spot -->
+                    <div class="shine-layer" id="shineLayer"></div>
+
+                    <!-- Sparkles -->
+                    <div class="sparkles" id="sparklesContainer"></div>
+
+                    <!-- Chrome frame -->
+                    <div class="card-frame"></div>
+
+                    <!-- Content -->
+                    <div class="card-content">
+                        <!-- Header -->
+                        <div class="card-header">
+                            <div class="pokemon-name">Apuroop</div>
+                            <div class="hp-badge"><span>HP </span>42</div>
+                        </div>
+
+                        <!-- Type chips -->
+                        <div class="type-row">
+                            <div class="type-chip product">⚡ Product</div>
+                            <div class="type-chip builder">🔧 Builder</div>
+                            <div class="type-chip runner">🏃 Runner</div>
+                        </div>
+
+                        <!-- Illustration -->
+                        <div class="illustration">
+                            <!-- ═══════════════════════════════════════════
+               TO ADD YOUR PHOTO:
+               1. Change display:none → display:block on the <img> below
+               2. Update src="" to your image file path
+               3. Set display:none on the .avatar-placeholder div
+
+               BEST FORMAT: JPG or PNG · square crop · min 400×400px
+               The card will crop it to fill the illustration area.
+          ═══════════════════════════════════════════ -->
+                            <img
+                                class="avatar-photo"
+                                src="./apuroop-v1.jpg"
+                                alt="Apuroop"
+                                style="display: block"
+                                onerror="this.style.display='none'; document.querySelector('.avatar-placeholder').style.display='block';"
+                            />
+
+                            <!-- Placeholder shown until photo is added -->
+                            <div
+                                class="avatar-placeholder"
+                                style="display: none"
+                            >
+                                A
+                            </div>
+                        </div>
+                        <!-- /illustration -->
+
+                        <div class="avatar-subtitle">Prototyping Pokémon</div>
+                        <div class="flavour-banner">
+                            Maximally curious, seeker of clarity, dares to be
+                            wise <br />
+                            (sometimes, otherwise)
+                        </div>
+
+                        <!-- Stats — emoji + name only, no bars -->
+                        <div class="stats-section">
+                            <div class="section-label">— Base Stats —</div>
+                            <div class="stats-grid">
+                                <div class="stat-row">
+                                    <span class="stat-icon">🏃</span>
+                                    <span class="stat-name">Running</span>
+                                </div>
+                                <div class="stat-row">
+                                    <span class="stat-icon">💻</span>
+                                    <span class="stat-name">Building</span>
+                                </div>
+                                <div class="stat-row">
+                                    <span class="stat-icon">👾</span>
+                                    <span class="stat-name">Pokémon</span>
+                                </div>
+                                <div class="stat-row">
+                                    <span class="stat-icon">✈️</span>
+                                    <span class="stat-name">Planespotting</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Attacks -->
+                        <div class="attacks-section">
+                            <div class="section-label">— Moves —</div>
+
+                            <div class="attack">
+                                <div class="attack-left">
+                                    <div class="energy-dots">
+                                        <div class="energy-dot steel"></div>
+                                        <div class="energy-dot dark"></div>
+                                    </div>
+                                    <div>
+                                        <div class="attack-name">
+                                            Map Reduce!
+                                        </div>
+                                        <div class="attack-desc">
+                                            Sub-divides problems. Parses &
+                                            analyzes all data.
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="attack-dmg">60</div>
+                            </div>
+
+                            <div class="attack">
+                                <div class="attack-left">
+                                    <div class="energy-dots">
+                                        <div class="energy-dot steel"></div>
+                                        <div class="energy-dot psychic"></div>
+                                        <div class="energy-dot dark"></div>
+                                    </div>
+                                    <div>
+                                        <div class="attack-name">
+                                            Progressive Iteration ➿
+                                        </div>
+                                        <div class="attack-desc">
+                                            Build, Deploy, Measure. Repeat.
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="attack-dmg">120</div>
+                            </div>
+                        </div>
+
+                        <!-- Footer -->
+                        <div class="card-footer">
+                            <div class="weakness-info">
+                                <span class="wi-label">Weakness:</span>
+                                <strong>Caffeine ☕️ ×2</strong><br />
+                                <span class="wi-label">Resistance:</span>
+                                Complexity −30
+                            </div>
+                            <div class="set-info">
+                                <div class="rarity-star">✦</div>
+                                From BBSR to the 🌏 · #001/021
+                            </div>
+                        </div>
+                    </div>
+                    <!-- /card-content -->
+                </div>
+                <!-- /card-inner -->
+            </div>
+            <!-- /card -->
+        </div>
+        <!-- /scene -->
+
+        <!-- iOS 13+ gyro permission prompt -->
+        <div id="permission-prompt">
+            <p>Enable gyroscope for holographic effect?</p>
+            <button id="enableGyro">✦ Activate Shine</button>
+        </div>
+
+        <!-- Touch drag hint (file:// / no gyro fallback) -->
+        <div id="touch-hint">
+            slide finger across card<br />
+            <span style="color: rgba(200, 200, 200, 0.4)"
+                >✦ gyro needs https · touch works now ✦</span
+            >
+        </div>
+
+        <script>
+            // ─── Sparkles ──────────────────────────────────────────────────────
+            const sparklesEl = document.getElementById("sparklesContainer");
+            const positions = [
+                [12, 18],
+                [28, 8],
+                [47, 14],
+                [68, 7],
+                [84, 16],
+                [91, 32],
+                [87, 54],
+                [76, 68],
+                [58, 78],
+                [43, 73],
+                [22, 80],
+                [8, 63],
+                [4, 43],
+                [19, 88],
+                [38, 48],
+                [62, 38],
+                [79, 88],
+                [33, 32],
+                [53, 58],
+                [70, 23],
+                [16, 53],
+                [46, 86],
+                [61, 11],
+                [81, 46],
+                [35, 62],
+                [72, 52],
+                [25, 40],
+                [55, 28],
+            ];
+            positions.forEach(([x, y], i) => {
+                const s = document.createElement("div");
+                s.className = "sparkle";
+                s.style.left = x + "%";
+                s.style.top = y + "%";
+                s.style.animationDelay = ((i * 0.13) % 2) + "s";
+                s.style.animationDuration = 1.3 + ((i * 0.19) % 1.4) + "s";
+                sparklesEl.appendChild(s);
+            });
+
+            // ─── Apply tilt/shine values ───────────────────────────────────────
+            const card = document.getElementById("card");
+            const holoBand = document.getElementById("holoBand");
+            const shineEl = document.getElementById("shineLayer");
+
+            function applyTilt(gx, gy, rx, ry) {
+                card.style.setProperty("--rx", rx + "deg");
+                card.style.setProperty("--ry", ry + "deg");
+
+                // Rainbow band position: moves diagonally across card
+                // gx drives left↔right, gy adds a vertical component
+                const bandPos = gx * 0.7 + gy * 0.3;
+                card.style.setProperty("--band-pos", bandPos + "%");
+
+                card.style.setProperty("--shine-x", gx + "%");
+                card.style.setProperty("--shine-y", gy + "%");
+
+                // Sparkle & band intensity tied to tilt magnitude
+                const tiltMag = Math.sqrt(rx * rx + ry * ry);
+                const intensity = Math.min(1, tiltMag / 14);
+
+                // Fade band in/out
+                holoBand.style.opacity = 0.3 + intensity * 0.7;
+
+                // Sparkles more visible when tilted
+                sparklesEl.style.opacity =
+                    intensity > 0.15 ? 1 : intensity / 0.15;
+            }
+
+            // ─── Gyroscope (Android auto, iOS needs permission) ────────────────
+            let gyroActive = false;
+
+            function handleOrientation(e) {
+                if (e.beta === null && e.gamma === null) return;
+                gyroActive = true;
+
+                const beta = Math.max(-35, Math.min(35, e.beta || 0));
+                const gamma = Math.max(-35, Math.min(35, e.gamma || 0));
+
+                const gx = 50 + (gamma / 35) * 50;
+                const gy = 50 - (beta / 35) * 50;
+                const rx = -(beta / 35) * 14;
+                const ry = (gamma / 35) * 14;
+
+                applyTilt(gx, gy, rx, ry);
+            }
+
+            const promptEl = document.getElementById("permission-prompt");
+            const hintEl = document.getElementById("touch-hint");
+
+            function startGyro() {
+                window.addEventListener(
+                    "deviceorientation",
+                    handleOrientation,
+                    true,
+                );
+                // Give it 800ms — if no data arrives, fall back to touch hint
+                setTimeout(() => {
+                    if (!gyroActive) hintEl.style.display = "block";
+                }, 800);
+            }
+
+            if (typeof DeviceOrientationEvent !== "undefined") {
+                if (
+                    typeof DeviceOrientationEvent.requestPermission ===
+                    "function"
+                ) {
+                    // iOS 13+: needs tap
+                    promptEl.style.display = "block";
+                    document
+                        .getElementById("enableGyro")
+                        .addEventListener("click", () => {
+                            DeviceOrientationEvent.requestPermission()
+                                .then((state) => {
+                                    if (state === "granted") {
+                                        startGyro();
+                                        promptEl.style.display = "none";
+                                    }
+                                })
+                                .catch(console.error);
+                        });
+                } else {
+                    // Android: start immediately
+                    promptEl.style.display = "none";
+                    startGyro();
+                }
+            } else {
+                // No gyro support at all
+                hintEl.style.display = "block";
+            }
+
+            // ─── Mouse fallback (desktop) ─────────────────────────────────────
+            const scene = document.querySelector(".scene");
+            let isTouching = false;
+
+            scene.addEventListener("mousemove", (e) => {
+                if (isTouching) return;
+                const rect = card.getBoundingClientRect();
+                const gx = Math.max(
+                    0,
+                    Math.min(100, ((e.clientX - rect.left) / rect.width) * 100),
+                );
+                const gy = Math.max(
+                    0,
+                    Math.min(100, ((e.clientY - rect.top) / rect.height) * 100),
+                );
+                const rx = (-(gy - 50) / 50) * 18;
+                const ry = ((gx - 50) / 50) * 18;
+                applyTilt(gx, gy, rx, ry);
+            });
+
+            scene.addEventListener("mouseleave", () => {
+                if (!isTouching) applyTilt(50, 50, 0, 0);
+            });
+
+            // ─── Touch drag fallback (when gyro unavailable / file://) ─────────
+            scene.addEventListener(
+                "touchstart",
+                () => {
+                    isTouching = true;
+                },
+                { passive: true },
+            );
+
+            scene.addEventListener(
+                "touchmove",
+                (e) => {
+                    e.preventDefault();
+                    const t = e.touches[0];
+                    const rect = card.getBoundingClientRect();
+                    const gx = Math.max(
+                        0,
+                        Math.min(
+                            100,
+                            ((t.clientX - rect.left) / rect.width) * 100,
+                        ),
+                    );
+                    const gy = Math.max(
+                        0,
+                        Math.min(
+                            100,
+                            ((t.clientY - rect.top) / rect.height) * 100,
+                        ),
+                    );
+                    const rx = (-(gy - 50) / 50) * 16;
+                    const ry = ((gx - 50) / 50) * 16;
+                    applyTilt(gx, gy, rx, ry);
+                },
+                { passive: false },
+            );
+
+            scene.addEventListener("touchend", () => {
+                applyTilt(50, 50, 0, 0);
+            });
+        </script>
+    </body>
+</html>
